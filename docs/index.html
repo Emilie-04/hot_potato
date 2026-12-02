@@ -32,13 +32,12 @@
   @keyframes shk { 0%,100% { transform:translate(-4px,2px); } 50% { transform:translate(4px,-2px); } }
   .spark { animation:blink .5s steps(1) infinite; }
   #big { position:absolute; left:0; right:0; bottom:-6px; font-size:34px; color:var(--sun); text-shadow:4px 4px 0 var(--fire-d); }
-  .boom #big, body.boom #big { color:var(--fire); text-shadow:4px 4px 0 #000; }
+  body.boom #big { color:var(--fire); text-shadow:4px 4px 0 #000; }
 
-  .fuse { display:flex; gap:3px; justify-content:center; margin:30px 0 18px; padding:6px; border:4px solid var(--line); background:#000; }
+  .fuse { display:flex; gap:3px; justify-content:center; margin:30px 0 6px; padding:6px; border:4px solid var(--line); background:#000; }
   .fuse i { flex:1; height:16px; background:#2b2557; }
   .fuse i.on { background:var(--lime); box-shadow:inset 0 -4px 0 var(--lime-d); }
-  .fuse i.on.warn { background:var(--sun); box-shadow:inset 0 -4px 0 #b88a00; }
-  .fuse i.on.hot { background:var(--fire); box-shadow:inset 0 -4px 0 var(--fire-d); }
+  .fuse-label { font-size:9px; color:var(--blue); margin-bottom:18px; }
 
   .hud { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:22px; }
   .box { background:var(--panel); border:4px solid var(--line); box-shadow:6px 6px 0 #000; padding:12px 6px; }
@@ -46,12 +45,13 @@
   .box small { display:block; font-size:9px; color:var(--blue); margin-bottom:8px; }
   .box b { font-size:14px; font-weight:normal; word-break:break-all; }
   .box.pot b { color:var(--lime); font-size:18px; }
+  .box.ppl b { color:var(--sun); font-size:18px; }
 
   button { font-family:inherit; color:#fff; border:4px solid #000; cursor:pointer; text-transform:uppercase; }
-  #grabBtn { width:100%; font-size:16px; padding:18px 8px; background:var(--fire); box-shadow:inset -6px -6px 0 var(--fire-d), 6px 6px 0 #000; }
-  #grabBtn:hover:not(:disabled) { background:#ff6a4d; }
-  #grabBtn:active:not(:disabled) { transform:translate(6px,6px); box-shadow:inset -6px -6px 0 var(--fire-d); }
-  #grabBtn:disabled { background:#5b5686; box-shadow:inset -6px -6px 0 #3b3763, 6px 6px 0 #000; cursor:not-allowed; }
+  #mainBtn { width:100%; font-size:16px; padding:18px 8px; background:var(--fire); box-shadow:inset -6px -6px 0 var(--fire-d), 6px 6px 0 #000; }
+  #mainBtn:hover:not(:disabled) { background:#ff6a4d; }
+  #mainBtn:active:not(:disabled) { transform:translate(6px,6px); box-shadow:inset -6px -6px 0 var(--fire-d); }
+  #mainBtn:disabled { background:#5b5686; box-shadow:inset -6px -6px 0 #3b3763, 6px 6px 0 #000; cursor:not-allowed; }
   .small-btn { font-size:10px; padding:12px 10px; margin:16px 6px 0; background:#4a63e7; box-shadow:inset -4px -4px 0 #2a3aa6, 4px 4px 0 #000; }
   .cash { background:var(--lime); color:#08300f; box-shadow:inset -4px -4px 0 var(--lime-d), 4px 4px 0 #000; }
   button:focus-visible { outline:4px solid var(--sun); outline-offset:3px; }
@@ -68,7 +68,7 @@
 <div class="stars"></div>
 <main>
   <h1>HOT<br>POTATO</h1>
-  <p class="sub">Pass it on before it blows!<br>The one who passed it to the holder wins the pot.</p>
+  <p class="sub">Join, then give it away fast!<br>Nobody knows when it blows.</p>
   <div id="warning"></div>
 
   <div class="stage" id="stage">
@@ -77,14 +77,15 @@
   </div>
 
   <div class="fuse" id="fuse" aria-hidden="true"></div>
+  <div class="fuse-label">ONE BLOCK PER PLAYER</div>
 
   <div class="hud">
+    <div class="box ppl"><small>PLAYERS</small><b id="players">...</b></div>
     <div class="box pot"><small>POT</small><b id="pot">...</b></div>
-    <div class="box"><small>PRICE</small><b id="price">...</b></div>
     <div class="box wide"><small>HOLDER</small><b id="holder">...</b></div>
   </div>
 
-  <button id="grabBtn" disabled>Connect wallet</button>
+  <button id="mainBtn" disabled>Connect wallet</button>
   <div>
     <button id="settleBtn" class="small-btn hidden">Clean up</button>
     <button id="withdrawBtn" class="small-btn cash hidden">Cash out</button>
@@ -100,27 +101,33 @@
 
 <script src="ethers.umd.min.js"></script>
 <script>
-const CONTRACT = "0x693Dc70dF2142be5F4ce212Ee724F09A43Fb5fa3";
+const CONTRACT = "PUT_YOUR_NEW_CONTRACT_ADDRESS_HERE";
 const SEPOLIA_CHAIN_ID = 11155111n;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 const abi = [
+  "function JOIN_FEE() view returns (uint256)",
+  "function MIN_FUSE() view returns (uint256)",
+  "function MAX_FUSE() view returns (uint256)",
+  "function round() view returns (uint256)",
+  "function started() view returns (bool)",
   "function holder() view returns (address)",
-  "function price() view returns (uint256)",
+  "function startedAt() view returns (uint256)",
   "function pot() view returns (uint256)",
-  "function lastGrab() view returns (uint256)",
-  "function TIMEOUT() view returns (uint256)",
-  "function START_PRICE() view returns (uint256)",
+  "function playerCount() view returns (uint256)",
+  "function joined(uint256,address) view returns (bool)",
   "function isExploded() view returns (bool)",
   "function winnings(address) view returns (uint256)",
-  "function grab() payable",
+  "function join() payable",
+  "function start()",
+  "function give()",
   "function settle()",
   "function withdraw()"
 ];
 
 const $ = (id) => document.getElementById(id);
-let provider, signer, account, winnings = 0n;
-let state = { holder: ZERO, price: 0n, startPrice: 0n, pot: 0n, lastGrab: 0n, timeout: 300n, exploded: false };
+let provider, signer, account, winnings = 0n, action = null;
+let state = { fee: 0n, minF: 60n, maxF: 300n, round: 1n, started: false, holder: ZERO, startedAt: 0n, pot: 0n, count: 0n, exploded: false, me: false };
 
 const short = (a) => a.slice(0, 6) + "..." + a.slice(-4);
 const eth = (v) => Number(ethers.formatEther(v)).toFixed(4).replace(/\.?0+$/, "") + " ETH";
@@ -157,11 +164,8 @@ function drawSprite(mood) {
     s += rect(5, 5, 3, 1, "#f8d48a") + rect(4, 6, 1, 2, "#f8d48a");
     s += rect(15, 6, 1, 1, p.shade) + rect(8, 20, 1, 1, p.shade) + rect(18, 19, 1, 1, p.shade) + rect(4, 18, 1, 1, p.shade);
   }
-  // sprout
   s += rect(11, 1, 1, 3, "#5a3010") + rect(12, 0, 3, 1, "#5ee06a") + rect(12, 1, 2, 1, "#5ee06a") + rect(14, 1, 1, 1, "#2a8f38");
-  // feet
   s += rect(6, 24, 5, 3, p.line) + rect(13, 24, 5, 3, p.line);
-  // blush
   s += rect(3, 16, 2, 1, "#ff8aa6") + rect(19, 16, 2, 1, "#ff8aa6");
   const ex = eyeX, ey = eyeY;
   if (mood === "calm" || mood === "idle" || mood === "nervous") {
@@ -196,14 +200,11 @@ function drawSprite(mood) {
   $("sprite").innerHTML = s;
 }
 
-// ---------- fuse bar made of blocks ----------
+// ---------- one block per player ----------
 const SEG = 20;
 $("fuse").innerHTML = "<i></i>".repeat(SEG);
-function setFuse(f) {
-  const on = Math.ceil(f * SEG);
-  [...$("fuse").children].forEach((el, i) => {
-    el.className = i < on ? "on" + (f < 0.2 ? " hot" : f < 0.5 ? " warn" : "") : "";
-  });
+function setPlayers(n) {
+  [...$("fuse").children].forEach((el, i) => { el.className = i < n ? "on" : ""; });
 }
 
 // ---------- wallet and contract ----------
@@ -232,26 +233,31 @@ async function refresh() {
   try {
     if (!(await showNetwork())) return;
     const c = new ethers.Contract(CONTRACT, abi, getProvider());
-    const [holder, price, startPrice, pot, lastGrab, timeout, exploded] = await Promise.all([
-      c.holder(), c.price(), c.START_PRICE(), c.pot(), c.lastGrab(), c.TIMEOUT(), c.isExploded()
+    const [fee, minF, maxF, round, started, holder, startedAt, pot, count, exploded] = await Promise.all([
+      c.JOIN_FEE(), c.MIN_FUSE(), c.MAX_FUSE(), c.round(), c.started(), c.holder(), c.startedAt(), c.pot(), c.playerCount(), c.isExploded()
     ]);
-    state = { holder, price, startPrice, pot, lastGrab, timeout, exploded };
-    if (account) winnings = await c.winnings(account);
+    state = { fee, minF, maxF, round, started, holder, startedAt, pot, count, exploded, me: false };
+    if (account) {
+      state.me = await c.joined(round, account);
+      winnings = await c.winnings(account);
+    }
     render();
   } catch (e) { showStatus("Could not read the game: " + (e.shortMessage || e.message), true); }
 }
 
-function secondsLeft() { return Number(state.lastGrab + state.timeout) - Math.floor(Date.now() / 1000); }
-
 function render() {
-  const cost = state.exploded ? state.startPrice : state.price;
+  $("players").textContent = state.count.toString();
   $("pot").textContent = eth(state.pot);
-  $("price").textContent = eth(cost);
-  $("holder").textContent = state.holder === ZERO ? "NOBODY YET" : (isMine() ? "YOU!" : short(state.holder));
-  const g = $("grabBtn");
-  if (!account) { g.textContent = "Connect wallet"; g.disabled = false; }
-  else if (isMine() && !state.exploded) { g.textContent = "You have it!"; g.disabled = true; }
-  else { g.textContent = state.holder === ZERO ? "Start game" : "Grab it!"; g.disabled = false; }
+  $("holder").textContent = state.started ? (isMine() ? "YOU!" : short(state.holder)) : "NOBODY YET";
+  const b = $("mainBtn");
+  action = null;
+  if (!account) { b.textContent = "Connect wallet"; b.disabled = false; }
+  else if (state.exploded) { b.textContent = "Boom! Clean up first"; b.disabled = true; }
+  else if (state.started && isMine()) { b.textContent = "Give it!"; b.disabled = false; action = (c) => c.give(); }
+  else if (state.started) { b.textContent = state.me ? "Wait for it..." : "Round running"; b.disabled = true; }
+  else if (!state.me) { b.textContent = "Join (" + eth(state.fee) + ")"; b.disabled = false; action = (c) => c.join({ value: state.fee }); }
+  else if (state.count < 2n) { b.textContent = "Waiting for players"; b.disabled = true; }
+  else { b.textContent = "Start the round!"; b.disabled = false; action = (c) => c.start(); }
   $("settleBtn").classList.toggle("hidden", !(account && state.exploded));
   $("withdrawBtn").classList.toggle("hidden", winnings === 0n);
   $("withdrawBtn").textContent = "Cash out " + eth(winnings);
@@ -264,15 +270,16 @@ function setMood(mood, motion) {
   drawSprite(mood);
 }
 
+// no countdown: the potato only gets more nervous the longer the round runs
 function tick() {
-  if (state.holder === ZERO) { setMood("idle", "bounce"); $("big").textContent = "READY?"; setFuse(1); return; }
-  const left = secondsLeft(), total = Number(state.timeout);
-  if (left <= 0) { setMood("boom", ""); $("big").textContent = "BOOM!"; setFuse(0); return; }
-  const f = left / total;
-  setFuse(f);
-  $("big").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
-  if (f > 0.5) setMood("calm", "bounce");
-  else if (f > 0.2) setMood("nervous", "wobble");
+  setPlayers(Number(state.count));
+  if (state.exploded) { setMood("boom", ""); $("big").textContent = "BOOM!"; return; }
+  if (!state.started) { setMood("idle", "bounce"); $("big").textContent = "LOBBY"; return; }
+  const elapsed = Math.floor(Date.now() / 1000) - Number(state.startedAt);
+  const min = Number(state.minF), max = Number(state.maxF);
+  $("big").textContent = Math.floor(Date.now() / 1000) % 2 ? "TICK" : "TOCK";
+  if (elapsed < min) setMood("calm", "bounce");
+  else if (elapsed < (min + max) / 2) setMood("nervous", "wobble");
   else setMood("panic", "shake");
 }
 
@@ -287,18 +294,19 @@ async function connect() {
 
 async function send(label, makeTx) {
   try {
+    $("mainBtn").disabled = true;
     showStatus("Confirm in MetaMask...");
     const tx = await makeTx(new ethers.Contract(CONTRACT, abi, signer));
     showStatus('Sent! Waiting for the block...<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
     await tx.wait();
     showStatus(label + '<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
-    await refresh();
   } catch (e) { showStatus("Failed: " + (e.shortMessage || e.message), true); }
+  await refresh();
 }
 
-$("grabBtn").onclick = () => {
+$("mainBtn").onclick = () => {
   if (!account) return connect();
-  send("You hold the potato. Pass it fast!", (c) => c.grab({ value: state.exploded ? state.startPrice : state.price }));
+  if (action) send("Done!", action);
 };
 $("settleBtn").onclick = () => send("Round cleaned up.", (c) => c.settle());
 $("withdrawBtn").onclick = () => send("Winnings sent to your wallet.", (c) => c.withdraw());
@@ -310,7 +318,6 @@ if (window.ethereum) {
   window.ethereum.on?.("accountsChanged", () => location.reload());
 }
 
-// the eyes look toward the pointer
 document.addEventListener("pointermove", (e) => {
   const r = $("sprite").getBoundingClientRect();
   const nx = Math.round(Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 250)));
@@ -320,7 +327,7 @@ document.addEventListener("pointermove", (e) => {
 
 drawSprite("idle");
 refresh();
-setInterval(refresh, 8000);
+setInterval(refresh, 5000);
 setInterval(tick, 500);
 </script>
 </body>
