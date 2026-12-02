@@ -58,42 +58,47 @@ npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
 
 # Hot Potato
 
-A small game on the Ethereum Sepolia test network. One player holds the
-potato. Anyone can grab it by paying the current price. Each grab raises the
-price by 10% and restarts a 5-minute timer. If nobody grabs it in time, the
-potato explodes and the player who passed it to the holder wins the pot.
+A multiplayer game on the Ethereum Sepolia test network. Join a round, and
+when it starts, one player gets the potato. The holder must "give it" to a
+random other player. The potato explodes at a hidden moment. The player who
+gave it away last wins the pot.
 
-## Deployment
+## Play
 
-- Network: Sepolia (chain id 11155111)
-- Contract address: `0x693Dc70dF2142be5F4ce212Ee724F09A43Fb5fa3`
-- Etherscan: https://sepolia.etherscan.io/address/0x693Dc70dF2142be5F4ce212Ee724F09A43Fb5fa3
-- ABI: `artifacts/contracts/HotPotato.sol/HotPotato.json` (copy in `abi/HotPotato.json`)
-- Live frontend: <your GitHub Pages link>
+- Live game: https://emilie-04.github.io/hot_potato/
+- Contract (Sepolia, chain id 11155111): `0xC0F3E7a91dde4c77636aBDf370d6B3B7E9E293e9`
+- Etherscan: https://sepolia.etherscan.io/address/0xC0F3E7a91dde4c77636aBDf370d6B3B7E9E293e9#code
+- ABI: `abi/HotPotato.json`
+
+You need MetaMask on Sepolia and a little SepoliaETH (about 0.05).
 
 ## Rules
 
-1. Start price: 0.01 ETH. After each grab the price rises by 10%.
-2. You must pay the exact current price, and you cannot grab your own potato.
-3. If 5 minutes pass without a grab, the potato explodes.
-4. The previous holder wins the whole pot (the first player of a round wins it back if nobody follows).
-5. Winnings are collected with `withdraw()`.
+1. Anyone can join the lobby by paying 0.01 ETH. Each address can join once per round.
+2. With 2 or more players, any player can start the round.
+3. A random player gets the potato. A hidden fuse of 1 to 5 minutes starts.
+4. The holder calls `give()` to pass the potato to a random other player.
+5. When the fuse runs out, the potato explodes. The last player who gave it away wins the whole pot.
+6. The winner collects the pot with `withdraw()`. After `settle()` a new lobby opens.
 
 ## Functions
 
 | Function | Type | Description |
 |---|---|---|
-| `grab()` | payable | Take the potato, send exactly `price()` |
-| `settle()` | write | Ends an exploded round |
+| `join()` | payable | Join the lobby, send exactly 0.01 ETH |
+| `start()` | write | Start the round (2+ players, joined players only) |
+| `give()` | write | Pass the potato (holder only) |
+| `settle()` | write | Finish an exploded round and open a new lobby |
 | `withdraw()` | write | Pay out your winnings |
-| `holder()`, `previousHolder()` | view | Current players |
-| `price()`, `pot()`, `lastGrab()` | view | Game state |
-| `isExploded()` | view | True if the timer ran out |
+| `playerCount()`, `pot()`, `holder()` | view | Game state |
+| `started()`, `isExploded()`, `round()` | view | Round state |
 | `winnings(address)` | view | Winnings waiting for an address |
 
-## How to play
+## Interact
 
-**Web:** open the live frontend, connect MetaMask on Sepolia, click Grab.
+**Web:** open the live game, connect MetaMask on Sepolia, and press the button.
+
+**Etherscan:** open the contract page, then **Contract, Write Contract**, connect your wallet, and call the functions.
 
 **Hardhat console:**
 
@@ -101,11 +106,8 @@ potato explodes and the player who passed it to the holder wins the pot.
 
     const { ethers } = await network.create();
     const abi = require('./abi/HotPotato.json').abi;
-    const c = new ethers.Contract("0x693Dc70dF2142be5F4ce212Ee724F09A43Fb5fa3", abi, ethers.provider);
-    await c.price()
-    const signer = await ethers.provider.getSigner();
-    const cs = new ethers.Contract("0x693Dc70dF2142be5F4ce212Ee724F09A43Fb5fa3", abi, signer);
-    await cs.grab({ value: await c.price() })
+    const c = new ethers.Contract("0xC0F3E7a91dde4c77636aBDf370d6B3B7E9E293e9", abi, ethers.provider);
+    await c.playerCount()
 
 ## Run it yourself
 
@@ -114,10 +116,12 @@ potato explodes and the player who passed it to the holder wins the pot.
     npx hardhat test
     npx hardhat ignition deploy ignition/modules/HotPotato.ts --network sepolia
 
-Needs a `.env` with `PRIVATE_KEY` and `INFURA_API_KEY` (never commit it).
+Needs a `.env` with `PRIVATE_KEY`, `INFURA_API_KEY` and `ETHERSCAN_API_KEY`. Never commit it.
 
 ## Limitations
 
-- One person with two accounts can pass the potato to themselves.
-- Nobody ends a round automatically: the next `grab()` or `settle()` does it.
-- Test network only, not audited.
+- The fuse is hidden in the page, but it is stored on the blockchain, so a technical player could read it.
+- The randomness comes from block data, which validators could influence. Fine for a test network, not for real money.
+- If players join and nobody starts the round, their fees stay in the contract (there is no refund).
+- A holder who does not give the potato in time simply loses the round.
+- Test network only. Not audited.

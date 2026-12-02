@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_39-7546ea28dd65cca0cae9c2d26b8bf38e42da514d",
+  "solcVersion": "0.8.39",
+  "solcLongVersion": "0.8.39+commit.ce47f2c8",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.23.0"
+  },
+  "userSourceNameMap": {
+    "contracts/HotPotato.sol": "project/contracts/HotPotato.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "paris",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/HotPotato.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.18;\r\n\r\ncontract HotPotato {\r\n    uint public constant JOIN_FEE = 0.01 ether;\r\n    uint public constant MIN_FUSE = 1 minutes;\r\n    uint public constant MAX_FUSE = 5 minutes;\r\n\r\n    uint public round = 1;\r\n    address[] public players;\r\n    mapping(uint => mapping(address => bool)) public joined;\r\n    bool public started;\r\n    address public holder;\r\n    address public lastGiver;\r\n    uint public startedAt;\r\n    uint public pot;\r\n    uint private explodeAt;\r\n    uint private holderIdx;\r\n    mapping(address => uint) public winnings;\r\n\r\n    event Joined(address indexed player, uint playerCount);\r\n    event Started(address indexed firstHolder, uint round);\r\n    event Given(address indexed from, address indexed to);\r\n    event Exploded(address indexed loser, address indexed winner, uint pot);\r\n\r\n    function playerCount() public view returns (uint) {\r\n        return players.length;\r\n    }\r\n\r\n    function isExploded() public view returns (bool) {\r\n        return started && block.timestamp >= explodeAt;\r\n    }\r\n\r\n    function join() external payable {\r\n        if (isExploded()) settle();\r\n        require(!started, \"Game already running\");\r\n        require(!joined[round][msg.sender], \"Already joined\");\r\n        require(msg.value == JOIN_FEE, \"Pay the exact join fee\");\r\n        joined[round][msg.sender] = true;\r\n        players.push(msg.sender);\r\n        pot += msg.value;\r\n        emit Joined(msg.sender, players.length);\r\n    }\r\n\r\n    function start() external {\r\n        require(!started, \"Already started\");\r\n        require(players.length >= 2, \"Need at least 2 players\");\r\n        require(joined[round][msg.sender], \"Only players can start\");\r\n        started = true;\r\n        startedAt = block.timestamp;\r\n        explodeAt = block.timestamp + MIN_FUSE + (_random(1) % (MAX_FUSE - MIN_FUSE));\r\n        holderIdx = _random(2) % players.length;\r\n        holder = players[holderIdx];\r\n        emit Started(holder, round);\r\n    }\r\n\r\n    function give() external {\r\n        require(started && !isExploded(), \"Nothing to give\");\r\n        require(msg.sender == holder, \"You do not have the potato\");\r\n        uint n = players.length;\r\n        holderIdx = (holderIdx + 1 + (_random(3) % (n - 1))) % n;\r\n        lastGiver = holder;\r\n        holder = players[holderIdx];\r\n        emit Given(lastGiver, holder);\r\n    }\r\n\r\n    function settle() public {\r\n        require(isExploded(), \"Not exploded yet\");\r\n        address winner = lastGiver != address(0)\r\n            ? lastGiver\r\n            : (holderIdx == 0 ? players[1] : players[0]);\r\n        winnings[winner] += pot;\r\n        emit Exploded(holder, winner, pot);\r\n        delete players;\r\n        pot = 0;\r\n        started = false;\r\n        holder = address(0);\r\n        lastGiver = address(0);\r\n        round++;\r\n    }\r\n\r\n    function withdraw() external {\r\n        uint amount = winnings[msg.sender];\r\n        require(amount > 0, \"Nothing to withdraw\");\r\n        winnings[msg.sender] = 0;\r\n        (bool ok, ) = msg.sender.call{value: amount}(\"\");\r\n        require(ok, \"Transfer failed\");\r\n    }\r\n\r\n    function _random(uint salt) private view returns (uint) {\r\n        return uint(keccak256(abi.encodePacked(block.prevrandao, block.timestamp, msg.sender, players.length, salt)));\r\n    }\r\n}"
+      }
+    }
+  }
+}
