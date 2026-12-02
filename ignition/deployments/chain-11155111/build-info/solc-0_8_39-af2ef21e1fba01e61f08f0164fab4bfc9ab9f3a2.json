@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_39-af2ef21e1fba01e61f08f0164fab4bfc9ab9f3a2",
+  "solcVersion": "0.8.39",
+  "solcLongVersion": "0.8.39+commit.ce47f2c8",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.23.0"
+  },
+  "userSourceNameMap": {
+    "contracts/HotPotato.sol": "project/contracts/HotPotato.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "paris",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/HotPotato.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.18;\n\ncontract HotPotato {\n    uint public constant BUY_IN = 0.05 ether;\n    uint public constant MOVE_FEE = 0.005 ether;\n    uint public constant MIN_FUSE = 1 minutes;\n    uint public constant MAX_FUSE = 5 minutes;\n\n    uint public round = 1;\n    address[] public players;\n    mapping(uint => mapping(address => bool)) public joined;\n    bool public started;\n    address public holder;\n    address public lastGiver;\n    uint public startedAt;\n    uint public pot;\n    uint private explodeAt;\n    uint private holderIdx;\n    mapping(address => uint) public deposit;\n    mapping(address => uint) public winnings;\n\n    event Joined(address indexed player, uint playerCount);\n    event Started(address indexed firstHolder, uint round);\n    event Given(address indexed from, address indexed to, uint fee);\n    event Exploded(address indexed loser, address indexed winner, uint pot);\n    event Refunded(address indexed player, uint amount);\n\n    function playerCount() public view returns (uint) {\n        return players.length;\n    }\n\n    function isExploded() public view returns (bool) {\n        return started && block.timestamp >= explodeAt;\n    }\n\n    function join() external payable {\n        if (isExploded()) settle();\n        require(!started, \"Game already running\");\n        require(!joined[round][msg.sender], \"Already joined\");\n        require(msg.value == BUY_IN, \"Pay the exact buy-in\");\n        joined[round][msg.sender] = true;\n        players.push(msg.sender);\n        deposit[msg.sender] += msg.value;\n        emit Joined(msg.sender, players.length);\n    }\n\n    function start() external {\n        require(!started, \"Already started\");\n        require(players.length >= 2, \"Need at least 2 players\");\n        require(joined[round][msg.sender], \"Only players can start\");\n        started = true;\n        startedAt = block.timestamp;\n        explodeAt = block.timestamp + MIN_FUSE + (_random(1) % (MAX_FUSE - MIN_FUSE));\n        holderIdx = _random(2) % players.length;\n        holder = players[holderIdx];\n        emit Started(holder, round);\n    }\n\n    function give() external {\n        require(started && !isExploded(), \"Nothing to give\");\n        require(msg.sender == holder, \"You do not have the potato\");\n        require(deposit[msg.sender] >= MOVE_FEE, \"Not enough deposit to move\");\n        deposit[msg.sender] -= MOVE_FEE;\n        pot += MOVE_FEE;\n        uint n = players.length;\n        holderIdx = (holderIdx + 1 + (_random(3) % (n - 1))) % n;\n        lastGiver = holder;\n        holder = players[holderIdx];\n        emit Given(lastGiver, holder, MOVE_FEE);\n    }\n\n    function settle() public {\n        require(isExploded(), \"Not exploded yet\");\n        address winner = lastGiver != address(0)\n            ? lastGiver\n            : (holderIdx == 0 ? players[1] : players[0]);\n        winnings[winner] += pot;\n        emit Exploded(holder, winner, pot);\n        delete players;\n        pot = 0;\n        started = false;\n        holder = address(0);\n        lastGiver = address(0);\n        round++;\n    }\n\n    function withdraw() external {\n        uint amount = winnings[msg.sender];\n        require(amount > 0, \"Nothing to withdraw\");\n        winnings[msg.sender] = 0;\n        (bool ok, ) = msg.sender.call{value: amount}(\"\");\n        require(ok, \"Transfer failed\");\n    }\n\n    function refund() external {\n        uint amount = deposit[msg.sender];\n        require(amount > 0, \"Nothing to refund\");\n        deposit[msg.sender] = 0;\n        (bool ok, ) = msg.sender.call{value: amount}(\"\");\n        require(ok, \"Transfer failed\");\n        emit Refunded(msg.sender, amount);\n    }\n\n    function _random(uint salt) private view returns (uint) {\n        return uint(keccak256(abi.encodePacked(block.prevrandao, block.timestamp, msg.sender, players.length, salt)));\n    }\n}"
+      }
+    }
+  }
+}
