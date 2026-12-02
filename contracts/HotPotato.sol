@@ -3,6 +3,7 @@ pragma solidity ^0.8.18;
 
 contract HotPotato {
     uint public constant BUY_IN = 0.05 ether;
+    uint public constant GAS_STIPEND = 0.01 ether;
     uint public constant MOVE_FEE = 0.005 ether;
     uint public constant MIN_FUSE = 1 minutes;
     uint public constant MAX_FUSE = 5 minutes;
@@ -17,6 +18,8 @@ contract HotPotato {
     uint public pot;
     uint private explodeAt;
     uint private holderIdx;
+    mapping(address => address) public sessionKeyOf;
+    mapping(address => address) public sessionOwner;
     mapping(address => uint) public deposit;
     mapping(address => uint) public winnings;
 
@@ -34,21 +37,29 @@ contract HotPotato {
         return started && block.timestamp >= explodeAt;
     }
 
-    function join() external payable {
+    function join(address sessionKey) external payable {
         if (isExploded()) settle();
         require(!started, "Game already running");
         require(!joined[round][msg.sender], "Already joined");
         require(msg.value == BUY_IN, "Pay the exact buy-in");
         joined[round][msg.sender] = true;
         players.push(msg.sender);
-        deposit[msg.sender] += msg.value;
+        if (sessionKey != address(0) && sessionKey != msg.sender) {
+            sessionKeyOf[msg.sender] = sessionKey;
+            sessionOwner[sessionKey] = msg.sender;
+            deposit[msg.sender] += msg.value - GAS_STIPEND;
+            (bool ok, ) = sessionKey.call{value: GAS_STIPEND}("");
+            require(ok, "Gas stipend failed");
+        } else {
+            deposit[msg.sender] += msg.value;
+        }
         emit Joined(msg.sender, players.length);
     }
 
     function start() external {
         require(!started, "Already started");
         require(players.length >= 2, "Need at least 2 players");
-        require(joined[round][msg.sender], "Only players can start");
+        require(joined[round][_player()], "Only players can start");
         started = true;
         startedAt = block.timestamp;
         explodeAt = block.timestamp + MIN_FUSE + (_random(1) % (MAX_FUSE - MIN_FUSE));
@@ -59,9 +70,10 @@ contract HotPotato {
 
     function give() external {
         require(started && !isExploded(), "Nothing to give");
-        require(msg.sender == holder, "You do not have the potato");
-        require(deposit[msg.sender] >= MOVE_FEE, "Not enough deposit to move");
-        deposit[msg.sender] -= MOVE_FEE;
+        address player = _player();
+        require(player == holder, "You do not have the potato");
+        require(deposit[player] >= MOVE_FEE, "Not enough deposit to move");
+        deposit[player] -= MOVE_FEE;
         pot += MOVE_FEE;
         uint n = players.length;
         holderIdx = (holderIdx + 1 + (_random(3) % (n - 1))) % n;
@@ -86,20 +98,27 @@ contract HotPotato {
     }
 
     function withdraw() external {
-        uint amount = winnings[msg.sender];
+        address player = _player();
+        uint amount = winnings[player];
         require(amount > 0, "Nothing to withdraw");
-        winnings[msg.sender] = 0;
-        (bool ok, ) = msg.sender.call{value: amount}("");
+        winnings[player] = 0;
+        (bool ok, ) = player.call{value: amount}("");
         require(ok, "Transfer failed");
     }
 
     function refund() external {
-        uint amount = deposit[msg.sender];
+        address player = _player();
+        uint amount = deposit[player];
         require(amount > 0, "Nothing to refund");
-        deposit[msg.sender] = 0;
-        (bool ok, ) = msg.sender.call{value: amount}("");
+        deposit[player] = 0;
+        (bool ok, ) = player.call{value: amount}("");
         require(ok, "Transfer failed");
-        emit Refunded(msg.sender, amount);
+        emit Refunded(player, amount);
+    }
+
+    function _player() internal view returns (address) {
+        address owner = sessionOwner[msg.sender];
+        return owner != address(0) ? owner : msg.sender;
     }
 
     function _random(uint salt) private view returns (uint) {

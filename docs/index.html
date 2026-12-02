@@ -121,7 +121,8 @@ const abi = [
   "function isExploded() view returns (bool)",
   "function winnings(address) view returns (uint256)",
   "function deposit(address) view returns (uint256)",
-  "function join() payable",
+  "function sessionKeyOf(address) view returns (address)",
+  "function join(address) payable",
   "function start()",
   "function give()",
   "function settle()",
@@ -130,8 +131,21 @@ const abi = [
 ];
 
 const $ = (id) => document.getElementById(id);
-let provider, signer, account, winnings = 0n, deposit = 0n, action = null;
+const SESSION_KEY = "hotpotato_session_key";
+let provider, signer, account, sessionWallet = null, winnings = 0n, deposit = 0n, action = null, actionSession = false;
 let state = { fee: 0n, moveFee: 0n, minF: 60n, maxF: 300n, round: 1n, started: false, holder: ZERO, startedAt: 0n, pot: 0n, count: 0n, exploded: false, me: false };
+
+function getSessionWallet() {
+  if (sessionWallet) return sessionWallet;
+  let pk = localStorage.getItem(SESSION_KEY);
+  if (!pk) {
+    sessionWallet = ethers.Wallet.createRandom();
+    localStorage.setItem(SESSION_KEY, sessionWallet.privateKey);
+  } else {
+    sessionWallet = new ethers.Wallet(pk);
+  }
+  return sessionWallet;
+}
 
 const short = (a) => a.slice(0, 6) + "..." + a.slice(-4);
 const eth = (v) => Number(ethers.formatEther(v)).toFixed(4).replace(/\.?0+$/, "") + " ETH";
@@ -256,13 +270,14 @@ function render() {
   $("holder").textContent = state.started ? (isMine() ? "YOU!" : short(state.holder)) : "NOBODY YET";
   const b = $("mainBtn");
   action = null;
+  actionSession = false;
   if (!account) { b.textContent = "Connect wallet"; b.disabled = false; }
   else if (state.exploded) { b.textContent = "Boom! Clean up first"; b.disabled = true; }
-  else if (state.started && isMine()) { b.textContent = "Give it!"; b.disabled = false; action = (c) => c.give(); }
+  else if (state.started && isMine()) { b.textContent = "Give it!"; b.disabled = false; action = (c) => c.give(); actionSession = true; }
   else if (state.started) { b.textContent = state.me ? "Wait for it..." : "Round running"; b.disabled = true; }
-  else if (!state.me) { b.textContent = "Join (" + eth(state.fee) + ")"; b.disabled = false; action = (c) => c.join({ value: state.fee }); }
+  else if (!state.me) { b.textContent = "Join (" + eth(state.fee) + ")"; b.disabled = false; action = (c) => c.join(getSessionWallet().address, { value: state.fee }); }
   else if (state.count < 2n) { b.textContent = "Waiting for players"; b.disabled = true; }
-  else { b.textContent = "Start the round!"; b.disabled = false; action = (c) => c.start(); }
+  else { b.textContent = "Start the round!"; b.disabled = false; action = (c) => c.start(); actionSession = true; }
   $("settleBtn").classList.toggle("hidden", !(account && state.exploded));
   $("withdrawBtn").classList.toggle("hidden", winnings === 0n);
   $("withdrawBtn").textContent = "Cash out " + eth(winnings);
@@ -299,11 +314,12 @@ async function connect() {
   } catch (e) { showStatus("Could not connect: " + (e.shortMessage || e.message), true); }
 }
 
-async function send(label, makeTx) {
+async function send(label, makeTx, useSession = false) {
   try {
     $("mainBtn").disabled = true;
-    showStatus("Confirm in MetaMask...");
-    const tx = await makeTx(new ethers.Contract(CONTRACT, abi, signer));
+    const wallet = useSession ? getSessionWallet().connect(provider) : signer;
+    showStatus(useSession ? "Sending (no MetaMask needed)..." : "Confirm in MetaMask...");
+    const tx = await makeTx(new ethers.Contract(CONTRACT, abi, wallet));
     showStatus('Sent! Waiting for the block...<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
     await tx.wait();
     showStatus(label + '<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
@@ -313,11 +329,11 @@ async function send(label, makeTx) {
 
 $("mainBtn").onclick = () => {
   if (!account) return connect();
-  if (action) send("Done!", action);
+  if (action) send("Done!", action, actionSession);
 };
-$("settleBtn").onclick = () => send("Round cleaned up.", (c) => c.settle());
-$("withdrawBtn").onclick = () => send("Winnings sent to your wallet.", (c) => c.withdraw());
-$("refundBtn").onclick = () => send("Deposit refunded to your wallet.", (c) => c.refund());
+$("settleBtn").onclick = () => send("Round cleaned up.", (c) => c.settle(), true);
+$("withdrawBtn").onclick = () => send("Winnings sent to your wallet.", (c) => c.withdraw(), true);
+$("refundBtn").onclick = () => send("Deposit refunded to your wallet.", (c) => c.refund(), true);
 
 $("contractLink").textContent = short(CONTRACT);
 $("contractLink").href = "https://sepolia.etherscan.io/address/" + CONTRACT;

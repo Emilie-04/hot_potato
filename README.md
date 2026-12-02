@@ -72,6 +72,13 @@ gave it away last wins the pot.
 
 You need MetaMask on Sepolia and a little SepoliaETH (about 0.1).
 
+You only confirm **once** in MetaMask (the join). The page creates a local
+session key, registers it on-chain during join, and funds it with a small gas
+stipend from your buy-in. After that, `start()`, `give()`, `settle()`,
+`withdraw()` and `refund()` are signed locally in your browser with the session
+key — no more MetaMask popups. The session key is stored in browser
+localStorage; clearing site data removes it (and its gas money).
+
 ## Rules
 
 1. Anyone can join the lobby by paying a 0.05 ETH buy-in. Each address can join once per round. The buy-in is credited to your in-game deposit.
@@ -86,7 +93,7 @@ You need MetaMask on Sepolia and a little SepoliaETH (about 0.1).
 
 | Function | Type | Description |
 |---|---|---|
-| `join()` | payable | Join the lobby, send exactly 0.05 ETH buy-in |
+| `join(address)` | payable | Join the lobby, send exactly 0.05 ETH buy-in and register a session key |
 | `start()` | write | Start the round (2+ players, joined players only) |
 | `give()` | write | Pass the potato (holder only), grabs a move fee into the pot |
 | `settle()` | write | Finish an exploded round and open a new lobby |
