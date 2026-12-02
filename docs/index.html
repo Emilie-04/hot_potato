@@ -1,358 +1,56 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hot Potato</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<style>
-  :root { --bg:#0e0b2b; --panel:#1c1650; --line:#f4f1ff; --fire:#ff4d2e; --fire-d:#a8240f; --sun:#ffd23f; --lime:#5ee06a; --lime-d:#2a8f38; --blue:#4fc3ff; }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; font-family:"Press Start 2P", "Courier New", monospace; color:var(--line); background:var(--bg); text-align:center; line-height:1.6; image-rendering:pixelated; }
-  body::after { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); }
-  body.boom { background:#2a0b0b; }
-  .stars { position:fixed; top:0; left:0; width:4px; height:4px; background:#fff; pointer-events:none;
-    box-shadow:60px 90px #fff, 180px 40px var(--sun), 320px 130px #fff, 470px 60px var(--blue), 620px 150px #fff, 760px 50px var(--sun), 900px 110px #fff, 1040px 70px #fff, 1180px 140px var(--blue),
-      40px 300px var(--blue), 240px 420px #fff, 400px 520px var(--sun), 560px 360px #fff, 700px 480px #fff, 860px 380px var(--blue), 1000px 520px #fff, 1150px 400px var(--sun), 120px 640px #fff, 330px 700px var(--blue), 640px 690px #fff, 980px 720px var(--sun); animation:blink 2.4s steps(1) infinite; }
-  @keyframes blink { 50% { opacity:.45; } }
-  main { position:relative; max-width:520px; margin:0 auto; padding:24px 14px 48px; }
-  h1 { font-size:30px; margin:4px 0 8px; color:var(--sun); text-shadow:4px 4px 0 var(--fire-d); line-height:1.3; }
-  .sub { margin:0 0 6px; font-size:10px; opacity:.85; }
-  #warning { display:none; background:var(--sun); color:#2a1a00; border:4px solid #fff; padding:10px; margin:10px 0; font-size:10px; }
-
-  .stage { position:relative; margin:6px auto 0; width:300px; height:330px; }
-  #sprite { width:300px; height:300px; shape-rendering:crispEdges; display:block; margin:0 auto; }
-  .bounce #sprite { animation:hop 1s steps(1) infinite; }
-  .wobble #sprite { animation:wob .5s steps(1) infinite; }
-  .shake #sprite { animation:shk .16s steps(1) infinite; }
-  .boom-pop #sprite { animation:hop .3s steps(1) 3; }
-  @keyframes hop { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-12px); } }
-  @keyframes wob { 0%,100% { transform:translateX(-6px); } 50% { transform:translateX(6px); } }
-  @keyframes shk { 0%,100% { transform:translate(-4px,2px); } 50% { transform:translate(4px,-2px); } }
-  .spark { animation:blink .5s steps(1) infinite; }
-  #big { position:absolute; left:0; right:0; bottom:-6px; font-size:34px; color:var(--sun); text-shadow:4px 4px 0 var(--fire-d); }
-  body.boom #big { color:var(--fire); text-shadow:4px 4px 0 #000; }
-
-  .fuse { display:flex; gap:3px; justify-content:center; margin:30px 0 6px; padding:6px; border:4px solid var(--line); background:#000; }
-  .fuse i { flex:1; height:16px; background:#2b2557; }
-  .fuse i.on { background:var(--lime); box-shadow:inset 0 -4px 0 var(--lime-d); }
-  .fuse-label { font-size:9px; color:var(--blue); margin-bottom:18px; }
-
-  .hud { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:22px; }
-  .box { background:var(--panel); border:4px solid var(--line); box-shadow:6px 6px 0 #000; padding:12px 6px; }
-  .box.wide { grid-column:1 / -1; }
-  .box small { display:block; font-size:9px; color:var(--blue); margin-bottom:8px; }
-  .box b { font-size:14px; font-weight:normal; word-break:break-all; }
-  .box.pot b { color:var(--lime); font-size:18px; }
-  .box.ppl b { color:var(--sun); font-size:18px; }
-
-  button { font-family:inherit; color:#fff; border:4px solid #000; cursor:pointer; text-transform:uppercase; }
-  #mainBtn { width:100%; font-size:16px; padding:18px 8px; background:var(--fire); box-shadow:inset -6px -6px 0 var(--fire-d), 6px 6px 0 #000; }
-  #mainBtn:hover:not(:disabled) { background:#ff6a4d; }
-  #mainBtn:active:not(:disabled) { transform:translate(6px,6px); box-shadow:inset -6px -6px 0 var(--fire-d); }
-  #mainBtn:disabled { background:#5b5686; box-shadow:inset -6px -6px 0 #3b3763, 6px 6px 0 #000; cursor:not-allowed; }
-  .small-btn { font-size:10px; padding:12px 10px; margin:16px 6px 0; background:#4a63e7; box-shadow:inset -4px -4px 0 #2a3aa6, 4px 4px 0 #000; }
-  .cash { background:var(--lime); color:#08300f; box-shadow:inset -4px -4px 0 var(--lime-d), 4px 4px 0 #000; }
-  button:focus-visible { outline:4px solid var(--sun); outline-offset:3px; }
-  .hidden { display:none !important; }
-
-  #status { min-height:44px; margin-top:20px; font-size:10px; line-height:1.8; word-break:break-word; }
-  #status.error { color:#ff8a7a; }
-  #status a, footer a { color:var(--sun); }
-  footer { margin-top:22px; font-size:8px; line-height:2; opacity:.7; word-break:break-all; }
-  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hot Potato</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="stars"></div>
-<main>
-  <h1>HOT<br>POTATO</h1>
-  <p class="sub">Join, then give it away fast!<br>Nobody knows when it blows.</p>
-  <div id="warning"></div>
+  <div class="stars"></div>
 
-  <div class="stage" id="stage">
-    <svg id="sprite" viewBox="0 0 28 28" aria-label="Pixel potato"></svg>
-    <div id="big">...</div>
-  </div>
+  <main>
+    <h1>HOT<br>POTATO</h1>
+    <p class="sub">Join, then give it away fast!<br>Nobody knows when it blows.</p>
+    <div id="warning"></div>
 
-  <div class="fuse" id="fuse" aria-hidden="true"></div>
-  <div class="fuse-label">ONE BLOCK PER PLAYER</div>
+    <!-- Potato stage: sprite + big status word -->
+    <div class="stage" id="stage">
+      <svg id="sprite" viewBox="0 0 28 28" aria-label="Pixel potato"></svg>
+      <div id="big">...</div>
+    </div>
 
-  <div class="hud">
-    <div class="box ppl"><small>PLAYERS</small><b id="players">...</b></div>
-    <div class="box pot"><small>POT</small><b id="pot">...</b></div>
-    <div class="box wide"><small>HOLDER</small><b id="holder">...</b></div>
-  </div>
+    <!-- Fuse meter: one block per player -->
+    <div class="fuse" id="fuse" aria-hidden="true"></div>
+    <div class="fuse-label">ONE BLOCK PER PLAYER</div>
 
-  <button id="mainBtn" disabled>Connect wallet</button>
-  <div>
-    <button id="settleBtn" class="small-btn hidden">Clean up</button>
-    <button id="withdrawBtn" class="small-btn cash hidden">Cash out</button>
-    <button id="refundBtn" class="small-btn hidden">Refund deposit</button>
-  </div>
-  <div id="status"></div>
+    <!-- Heads-up display -->
+    <div class="hud">
+      <div class="box ppl"><small>PLAYERS</small><b id="players">...</b></div>
+      <div class="box pot"><small>POT</small><b id="pot">...</b></div>
+      <div class="box wide"><small>HOLDER</small><b id="holder">...</b></div>
+    </div>
 
-  <footer>
-    Sepolia testnet: <span id="network">...</span><br>
-    <span id="account">not connected</span><br>
-    Contract <a id="contractLink" target="_blank" rel="noopener"></a>
-  </footer>
-</main>
+    <!-- Main action + secondary buttons -->
+    <button id="mainBtn" disabled>Connect wallet</button>
+    <div>
+      <button id="settleBtn" class="small-btn hidden">Clean up</button>
+      <button id="withdrawBtn" class="small-btn cash hidden">Cash out</button>
+      <button id="refundBtn" class="small-btn hidden">Refund deposit</button>
+    </div>
 
-<script src="ethers.umd.min.js"></script>
-<script>
-const CONTRACT = "0x4e706c1184c7644A96a947c93F6b7Bf15339551f";
-const SEPOLIA_CHAIN_ID = 11155111n;
-const ZERO = "0x0000000000000000000000000000000000000000";
+    <div id="status"></div>
 
-const abi = [
-  "function BUY_IN() view returns (uint256)",
-  "function MOVE_FEE() view returns (uint256)",
-  "function MIN_FUSE() view returns (uint256)",
-  "function MAX_FUSE() view returns (uint256)",
-  "function round() view returns (uint256)",
-  "function started() view returns (bool)",
-  "function holder() view returns (address)",
-  "function startedAt() view returns (uint256)",
-  "function pot() view returns (uint256)",
-  "function playerCount() view returns (uint256)",
-  "function joined(uint256,address) view returns (bool)",
-  "function isExploded() view returns (bool)",
-  "function winnings(address) view returns (uint256)",
-  "function deposit(address) view returns (uint256)",
-  "function sessionKeyOf(address) view returns (address)",
-  "function join(address) payable",
-  "function start()",
-  "function give()",
-  "function settle()",
-  "function withdraw()",
-  "function refund()"
-];
+    <footer>
+      Sepolia testnet: <span id="network">...</span><br>
+      <span id="account">not connected</span><br>
+      Contract <a id="contractLink" target="_blank" rel="noopener"></a>
+    </footer>
+  </main>
 
-const $ = (id) => document.getElementById(id);
-const SESSION_KEY = "hotpotato_session_key";
-let provider, signer, account, sessionWallet = null, winnings = 0n, deposit = 0n, action = null, actionSession = false;
-let state = { fee: 0n, moveFee: 0n, minF: 60n, maxF: 300n, round: 1n, started: false, holder: ZERO, startedAt: 0n, pot: 0n, count: 0n, exploded: false, me: false };
-
-function getSessionWallet() {
-  if (sessionWallet) return sessionWallet;
-  let pk = localStorage.getItem(SESSION_KEY);
-  if (!pk) {
-    sessionWallet = ethers.Wallet.createRandom();
-    localStorage.setItem(SESSION_KEY, sessionWallet.privateKey);
-  } else {
-    sessionWallet = new ethers.Wallet(pk);
-  }
-  return sessionWallet;
-}
-
-const short = (a) => a.slice(0, 6) + "..." + a.slice(-4);
-const eth = (v) => Number(ethers.formatEther(v)).toFixed(4).replace(/\.?0+$/, "") + " ETH";
-const isMine = () => account && state.holder.toLowerCase() === account.toLowerCase();
-
-// ---------- pixel sprite: drawn from code, one SVG rect per pixel block ----------
-const W = 24, H = 26, CX = 11.5, CY = 14, RX = 10.5, RY = 11.5;
-const inBody = (x, y) => ((x - CX) / RX) ** 2 + ((y - CY) / RY) ** 2 <= 1;
-const rect = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
-const PAL = {
-  idle:    { body:"#e8a64f", shade:"#c07a30", line:"#5a3010" },
-  calm:    { body:"#e8a64f", shade:"#c07a30", line:"#5a3010" },
-  nervous: { body:"#ee9a45", shade:"#c26f2a", line:"#5a3010" },
-  panic:   { body:"#f0803c", shade:"#c2561f", line:"#5a2010" },
-  boom:    { body:"#4a3426", shade:"#33241a", line:"#150c07" }
-};
-let eyeX = 0, eyeY = 0, lastKey = "";
-
-function drawSprite(mood) {
-  const key = mood + eyeX + eyeY;
-  if (key === lastKey) return;
-  lastKey = key;
-  const p = PAL[mood];
-  let s = '<g transform="translate(2 2)">';
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!inBody(x, y)) continue;
-    const edge = !inBody(x - 1, y) || !inBody(x + 1, y) || !inBody(x, y - 1) || !inBody(x, y + 1);
-    let c = p.body;
-    if (edge) c = p.line;
-    else if (!inBody(x + 1, y + 1) || !inBody(x + 2, y) || !inBody(x, y + 2)) c = p.shade;
-    s += rect(x, y, 1, 1, c);
-  }
-  if (mood !== "boom") {
-    s += rect(5, 5, 3, 1, "#f8d48a") + rect(4, 6, 1, 2, "#f8d48a");
-    s += rect(15, 6, 1, 1, p.shade) + rect(8, 20, 1, 1, p.shade) + rect(18, 19, 1, 1, p.shade) + rect(4, 18, 1, 1, p.shade);
-  }
-  s += rect(11, 1, 1, 3, "#5a3010") + rect(12, 0, 3, 1, "#5ee06a") + rect(12, 1, 2, 1, "#5ee06a") + rect(14, 1, 1, 1, "#2a8f38");
-  s += rect(6, 24, 5, 3, p.line) + rect(13, 24, 5, 3, p.line);
-  s += rect(3, 16, 2, 1, "#ff8aa6") + rect(19, 16, 2, 1, "#ff8aa6");
-  const ex = eyeX, ey = eyeY;
-  if (mood === "calm" || mood === "idle" || mood === "nervous") {
-    s += rect(7 + ex, 11 + ey, 2, 3, "#14091f") + rect(15 + ex, 11 + ey, 2, 3, "#14091f");
-    s += rect(7 + ex, 11 + ey, 1, 1, "#fff") + rect(15 + ex, 11 + ey, 1, 1, "#fff");
-  }
-  if (mood === "calm" || mood === "idle") {
-    [[8,17],[9,18],[10,19],[11,19],[12,19],[13,19],[14,18],[15,17]].forEach((m) => s += rect(m[0], m[1], 1, 1, "#14091f"));
-  }
-  if (mood === "nervous") {
-    [[8,18],[9,17],[10,18],[11,17],[12,18],[13,17],[14,18],[15,17]].forEach((m) => s += rect(m[0], m[1], 1, 1, "#14091f"));
-    s += rect(21, 8, 2, 3, "#4fc3ff") + rect(21, 7, 1, 1, "#4fc3ff");
-  }
-  if (mood === "panic") {
-    s += rect(6, 10, 3, 4, "#fff") + rect(15, 10, 3, 4, "#fff");
-    s += rect(7 + ex, 11 + ey, 1, 2, "#14091f") + rect(16 + ex, 11 + ey, 1, 2, "#14091f");
-    s += rect(10, 17, 4, 4, "#14091f") + rect(11, 18, 2, 2, "#c0392b");
-    s += rect(21, 8, 2, 3, "#4fc3ff") + rect(21, 7, 1, 1, "#4fc3ff") + rect(2, 20, 1, 2, "#4fc3ff") + rect(21, 20, 1, 2, "#4fc3ff");
-  }
-  if (mood === "boom") {
-    [[7,11],[9,11],[8,12],[7,13],[9,13],[15,11],[17,11],[16,12],[15,13],[17,13]].forEach((m) => s += rect(m[0], m[1], 1, 1, "#ffd23f"));
-    s += rect(9, 18, 6, 1, "#ffd23f");
-  }
-  s += "</g>";
-  if (mood === "boom") {
-    s += '<g class="spark">';
-    [[2,4,"#ffd23f"],[25,5,"#ff4d2e"],[26,16,"#ffd23f"],[1,18,"#ff4d2e"],[24,26,"#ffd23f"],[3,26,"#ff4d2e"],[14,1,"#fff"]].forEach((q) => {
-      s += rect(q[0] - 1, q[1], 3, 1, q[2]) + rect(q[0], q[1] - 1, 1, 3, q[2]);
-    });
-    s += "</g>";
-  }
-  $("sprite").innerHTML = s;
-}
-
-// ---------- one block per player ----------
-const SEG = 20;
-$("fuse").innerHTML = "<i></i>".repeat(SEG);
-function setPlayers(n) {
-  [...$("fuse").children].forEach((el, i) => { el.className = i < n ? "on" : ""; });
-}
-
-// ---------- wallet and contract ----------
-function showStatus(html, isError = false) { $("status").innerHTML = html; $("status").className = isError ? "error" : ""; }
-
-function getProvider() {
-  if (!window.ethereum) {
-    $("warning").style.display = "block";
-    $("warning").textContent = "No wallet found. Open this page in the browser with MetaMask.";
-    throw new Error("MetaMask not found");
-  }
-  if (!provider) provider = new ethers.BrowserProvider(window.ethereum);
-  return provider;
-}
-
-async function showNetwork() {
-  const n = await getProvider().getNetwork();
-  const ok = n.chainId === SEPOLIA_CHAIN_ID;
-  $("network").textContent = ok ? "Sepolia" : "chain " + n.chainId;
-  $("warning").style.display = ok ? "none" : "block";
-  if (!ok) $("warning").textContent = "Wrong network. Switch MetaMask to Sepolia.";
-  return ok;
-}
-
-async function refresh() {
-  try {
-    if (!(await showNetwork())) return;
-    const c = new ethers.Contract(CONTRACT, abi, getProvider());
-    const [fee, moveFee, minF, maxF, round, started, holder, startedAt, pot, count, exploded] = await Promise.all([
-      c.BUY_IN(), c.MOVE_FEE(), c.MIN_FUSE(), c.MAX_FUSE(), c.round(), c.started(), c.holder(), c.startedAt(), c.pot(), c.playerCount(), c.isExploded()
-    ]);
-    state = { fee, moveFee, minF, maxF, round, started, holder, startedAt, pot, count, exploded, me: false };
-    if (account) {
-      state.me = await c.joined(round, account);
-      winnings = await c.winnings(account);
-      deposit = await c.deposit(account);
-    }
-    render();
-  } catch (e) { showStatus("Could not read the game: " + (e.shortMessage || e.message), true); }
-}
-
-function render() {
-  $("players").textContent = state.count.toString();
-  $("pot").textContent = eth(state.pot);
-  $("holder").textContent = state.started ? (isMine() ? "YOU!" : short(state.holder)) : "NOBODY YET";
-  const b = $("mainBtn");
-  action = null;
-  actionSession = false;
-  if (!account) { b.textContent = "Connect wallet"; b.disabled = false; }
-  else if (state.exploded) { b.textContent = "Boom! Clean up first"; b.disabled = true; }
-  else if (state.started && isMine()) { b.textContent = "Give it!"; b.disabled = false; action = (c) => c.give(); actionSession = true; }
-  else if (state.started) { b.textContent = state.me ? "Wait for it..." : "Round running"; b.disabled = true; }
-  else if (!state.me) { b.textContent = "Join (" + eth(state.fee) + ")"; b.disabled = false; action = (c) => c.join(getSessionWallet().address, { value: state.fee }); }
-  else if (state.count < 2n) { b.textContent = "Waiting for players"; b.disabled = true; }
-  else { b.textContent = "Start the round!"; b.disabled = false; action = (c) => c.start(); actionSession = true; }
-  $("settleBtn").classList.toggle("hidden", !(account && state.exploded));
-  $("withdrawBtn").classList.toggle("hidden", winnings === 0n);
-  $("withdrawBtn").textContent = "Cash out " + eth(winnings);
-  $("refundBtn").classList.toggle("hidden", deposit === 0n);
-  $("refundBtn").textContent = "Refund " + eth(deposit);
-  tick();
-}
-
-function setMood(mood, motion) {
-  $("stage").className = "stage " + (mood === "boom" ? "boom-pop" : motion);
-  document.body.classList.toggle("boom", mood === "boom");
-  drawSprite(mood);
-}
-
-// no countdown: the potato only gets more nervous the longer the round runs
-function tick() {
-  setPlayers(Number(state.count));
-  if (state.exploded) { setMood("boom", ""); $("big").textContent = "BOOM!"; return; }
-  if (!state.started) { setMood("idle", "bounce"); $("big").textContent = "LOBBY"; return; }
-  const elapsed = Math.floor(Date.now() / 1000) - Number(state.startedAt);
-  const min = Number(state.minF), max = Number(state.maxF);
-  $("big").textContent = Math.floor(Date.now() / 1000) % 2 ? "TICK" : "TOCK";
-  if (elapsed < min) setMood("calm", "bounce");
-  else if (elapsed < (min + max) / 2) setMood("nervous", "wobble");
-  else setMood("panic", "shake");
-}
-
-async function connect() {
-  try {
-    signer = await getProvider().getSigner();
-    account = await signer.getAddress();
-    $("account").textContent = "Player " + short(account);
-    await refresh();
-  } catch (e) { showStatus("Could not connect: " + (e.shortMessage || e.message), true); }
-}
-
-async function send(label, makeTx, useSession = false) {
-  try {
-    $("mainBtn").disabled = true;
-    const wallet = useSession ? getSessionWallet().connect(provider) : signer;
-    showStatus(useSession ? "Sending (no MetaMask needed)..." : "Confirm in MetaMask...");
-    const tx = await makeTx(new ethers.Contract(CONTRACT, abi, wallet));
-    showStatus('Sent! Waiting for the block...<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
-    await tx.wait();
-    showStatus(label + '<br><a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/' + tx.hash + '">View on Etherscan</a>');
-  } catch (e) { showStatus("Failed: " + (e.shortMessage || e.message), true); }
-  await refresh();
-}
-
-$("mainBtn").onclick = () => {
-  if (!account) return connect();
-  if (action) send("Done!", action, actionSession);
-};
-$("settleBtn").onclick = () => send("Round cleaned up.", (c) => c.settle(), true);
-$("withdrawBtn").onclick = () => send("Winnings sent to your wallet.", (c) => c.withdraw(), true);
-$("refundBtn").onclick = () => send("Deposit refunded to your wallet.", (c) => c.refund(), true);
-
-$("contractLink").textContent = short(CONTRACT);
-$("contractLink").href = "https://sepolia.etherscan.io/address/" + CONTRACT;
-if (window.ethereum) {
-  window.ethereum.on?.("chainChanged", () => location.reload());
-  window.ethereum.on?.("accountsChanged", () => location.reload());
-}
-
-document.addEventListener("pointermove", (e) => {
-  const r = $("sprite").getBoundingClientRect();
-  const nx = Math.round(Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 250)));
-  const ny = Math.round(Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / 250)));
-  if (nx !== eyeX || ny !== eyeY) { eyeX = nx; eyeY = ny; tick(); }
-});
-
-drawSprite("idle");
-refresh();
-setInterval(refresh, 5000);
-setInterval(tick, 500);
-</script>
+  <script src="ethers.umd.min.js"></script>
+  <script src="game.js"></script>
 </body>
 </html>

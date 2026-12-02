@@ -1,0 +1,223 @@
+/* Hot Potato - pixel arcade styling */
+
+:root {
+  --bg: #0e0b2b;
+  --panel: #1c1650;
+  --line: #f4f1ff;
+  --fire: #ff4d2e;
+  --fire-d: #a8240f;
+  --sun: #ffd23f;
+  --lime: #5ee06a;
+  --lime-d: #2a8f38;
+  --blue: #4fc3ff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  color: var(--line);
+  background: var(--bg);
+  text-align: center;
+  line-height: 1.6;
+  image-rendering: pixelated;
+}
+
+/* CRT scanline overlay */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 4px);
+}
+
+body.boom { background: #2a0b0b; }
+
+/* Twinkling starfield (single 4px dot, many box-shadows) */
+.stars {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  background: #fff;
+  pointer-events: none;
+  box-shadow:
+    60px 90px #fff, 180px 40px var(--sun), 320px 130px #fff, 470px 60px var(--blue), 620px 150px #fff, 760px 50px var(--sun), 900px 110px #fff, 1040px 70px #fff, 1180px 140px var(--blue),
+    40px 300px var(--blue), 240px 420px #fff, 400px 520px var(--sun), 560px 360px #fff, 700px 480px #fff, 860px 380px var(--blue), 1000px 520px #fff, 1150px 400px var(--sun), 120px 640px #fff, 330px 700px var(--blue), 640px 690px #fff, 980px 720px var(--sun);
+  animation: blink 2.4s steps(1) infinite;
+}
+
+@keyframes blink { 50% { opacity: .45; } }
+
+main {
+  position: relative;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px 14px 48px;
+}
+
+h1 {
+  font-size: 30px;
+  margin: 4px 0 8px;
+  color: var(--sun);
+  text-shadow: 4px 4px 0 var(--fire-d);
+  line-height: 1.3;
+}
+
+.sub { margin: 0 0 6px; font-size: 10px; opacity: .85; }
+
+#warning {
+  display: none;
+  background: var(--sun);
+  color: #2a1a00;
+  border: 4px solid #fff;
+  padding: 10px;
+  margin: 10px 0;
+  font-size: 10px;
+}
+
+/* ---------- potato stage + sprite moods ---------- */
+.stage {
+  position: relative;
+  margin: 6px auto 0;
+  width: 300px;
+  height: 330px;
+}
+
+#sprite {
+  width: 300px;
+  height: 300px;
+  shape-rendering: crispEdges;
+  display: block;
+  margin: 0 auto;
+}
+
+.bounce #sprite { animation: hop 1s steps(1) infinite; }
+.wobble #sprite { animation: wob .5s steps(1) infinite; }
+.shake #sprite { animation: shk .16s steps(1) infinite; }
+.boom-pop #sprite { animation: hop .3s steps(1) 3; }
+
+@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes wob { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+@keyframes shk { 0%, 100% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } }
+
+.spark { animation: blink .5s steps(1) infinite; }
+
+#big {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  font-size: 34px;
+  color: var(--sun);
+  text-shadow: 4px 4px 0 var(--fire-d);
+}
+
+body.boom #big { color: var(--fire); text-shadow: 4px 4px 0 #000; }
+
+/* ---------- player fuse meter ---------- */
+.fuse {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  margin: 30px 0 6px;
+  padding: 6px;
+  border: 4px solid var(--line);
+  background: #000;
+}
+
+.fuse i { flex: 1; height: 16px; background: #2b2557; }
+.fuse i.on { background: var(--lime); box-shadow: inset 0 -4px 0 var(--lime-d); }
+
+.fuse-label {
+  font-size: 9px;
+  color: var(--blue);
+  margin-bottom: 18px;
+}
+
+/* ---------- heads-up display ---------- */
+.hud {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.box {
+  background: var(--panel);
+  border: 4px solid var(--line);
+  box-shadow: 6px 6px 0 #000;
+  padding: 12px 6px;
+}
+
+.box.wide { grid-column: 1 / -1; }
+.box small { display: block; font-size: 9px; color: var(--blue); margin-bottom: 8px; }
+.box b { font-size: 14px; font-weight: normal; word-break: break-all; }
+.box.pot b { color: var(--lime); font-size: 18px; }
+.box.ppl b { color: var(--sun); font-size: 18px; }
+
+/* ---------- buttons ---------- */
+button {
+  font-family: inherit;
+  color: #fff;
+  border: 4px solid #000;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+#mainBtn {
+  width: 100%;
+  font-size: 16px;
+  padding: 18px 8px;
+  background: var(--fire);
+  box-shadow: inset -6px -6px 0 var(--fire-d), 6px 6px 0 #000;
+}
+
+#mainBtn:hover:not(:disabled) { background: #ff6a4d; }
+#mainBtn:active:not(:disabled) { transform: translate(6px, 6px); box-shadow: inset -6px -6px 0 var(--fire-d); }
+#mainBtn:disabled { background: #5b5686; box-shadow: inset -6px -6px 0 #3b3763, 6px 6px 0 #000; cursor: not-allowed; }
+
+.small-btn {
+  font-size: 10px;
+  padding: 12px 10px;
+  margin: 16px 6px 0;
+  background: #4a63e7;
+  box-shadow: inset -4px -4px 0 #2a3aa6, 4px 4px 0 #000;
+}
+
+.cash {
+  background: var(--lime);
+  color: #08300f;
+  box-shadow: inset -4px -4px 0 var(--lime-d), 4px 4px 0 #000;
+}
+
+button:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
+.hidden { display: none !important; }
+
+/* ---------- status line + footer ---------- */
+#status {
+  min-height: 44px;
+  margin-top: 20px;
+  font-size: 10px;
+  line-height: 1.8;
+  word-break: break-word;
+}
+
+#status.error { color: #ff8a7a; }
+#status a, footer a { color: var(--sun); }
+
+footer {
+  margin-top: 22px;
+  font-size: 8px;
+  line-height: 2;
+  opacity: .7;
+  word-break: break-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
+}
