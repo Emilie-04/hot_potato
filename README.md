@@ -66,8 +66,8 @@ gave it away last wins the pot.
 ## Play
 
 - Live game: https://emilie-04.github.io/hot_potato/
-- Contract (Sepolia, chain id 11155111): `0xA0Da80F75280450f370a905b75cF1C0980c8a1aB`
-- Etherscan: https://sepolia.etherscan.io/address/0xA0Da80F75280450f370a905b75cF1C0980c8a1aB#code
+- Contract (Sepolia, chain id 11155111): `0x4e706c1184c7644A96a947c93F6b7Bf15339551f`
+- Etherscan: https://sepolia.etherscan.io/address/0x4e706c1184c7644A96a947c93F6b7Bf15339551f#code
 - ABI: `abi/HotPotato.json`
 
 You need MetaMask on Sepolia and a little SepoliaETH (about 0.1).
