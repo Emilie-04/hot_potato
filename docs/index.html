@@ -89,6 +89,7 @@
   <div>
     <button id="settleBtn" class="small-btn hidden">Clean up</button>
     <button id="withdrawBtn" class="small-btn cash hidden">Cash out</button>
+    <button id="refundBtn" class="small-btn hidden">Refund deposit</button>
   </div>
   <div id="status"></div>
 
@@ -106,7 +107,8 @@ const SEPOLIA_CHAIN_ID = 11155111n;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 const abi = [
-  "function JOIN_FEE() view returns (uint256)",
+  "function BUY_IN() view returns (uint256)",
+  "function MOVE_FEE() view returns (uint256)",
   "function MIN_FUSE() view returns (uint256)",
   "function MAX_FUSE() view returns (uint256)",
   "function round() view returns (uint256)",
@@ -118,16 +120,18 @@ const abi = [
   "function joined(uint256,address) view returns (bool)",
   "function isExploded() view returns (bool)",
   "function winnings(address) view returns (uint256)",
+  "function deposit(address) view returns (uint256)",
   "function join() payable",
   "function start()",
   "function give()",
   "function settle()",
-  "function withdraw()"
+  "function withdraw()",
+  "function refund()"
 ];
 
 const $ = (id) => document.getElementById(id);
-let provider, signer, account, winnings = 0n, action = null;
-let state = { fee: 0n, minF: 60n, maxF: 300n, round: 1n, started: false, holder: ZERO, startedAt: 0n, pot: 0n, count: 0n, exploded: false, me: false };
+let provider, signer, account, winnings = 0n, deposit = 0n, action = null;
+let state = { fee: 0n, moveFee: 0n, minF: 60n, maxF: 300n, round: 1n, started: false, holder: ZERO, startedAt: 0n, pot: 0n, count: 0n, exploded: false, me: false };
 
 const short = (a) => a.slice(0, 6) + "..." + a.slice(-4);
 const eth = (v) => Number(ethers.formatEther(v)).toFixed(4).replace(/\.?0+$/, "") + " ETH";
@@ -233,13 +237,14 @@ async function refresh() {
   try {
     if (!(await showNetwork())) return;
     const c = new ethers.Contract(CONTRACT, abi, getProvider());
-    const [fee, minF, maxF, round, started, holder, startedAt, pot, count, exploded] = await Promise.all([
-      c.JOIN_FEE(), c.MIN_FUSE(), c.MAX_FUSE(), c.round(), c.started(), c.holder(), c.startedAt(), c.pot(), c.playerCount(), c.isExploded()
+    const [fee, moveFee, minF, maxF, round, started, holder, startedAt, pot, count, exploded] = await Promise.all([
+      c.BUY_IN(), c.MOVE_FEE(), c.MIN_FUSE(), c.MAX_FUSE(), c.round(), c.started(), c.holder(), c.startedAt(), c.pot(), c.playerCount(), c.isExploded()
     ]);
-    state = { fee, minF, maxF, round, started, holder, startedAt, pot, count, exploded, me: false };
+    state = { fee, moveFee, minF, maxF, round, started, holder, startedAt, pot, count, exploded, me: false };
     if (account) {
       state.me = await c.joined(round, account);
       winnings = await c.winnings(account);
+      deposit = await c.deposit(account);
     }
     render();
   } catch (e) { showStatus("Could not read the game: " + (e.shortMessage || e.message), true); }
@@ -261,6 +266,8 @@ function render() {
   $("settleBtn").classList.toggle("hidden", !(account && state.exploded));
   $("withdrawBtn").classList.toggle("hidden", winnings === 0n);
   $("withdrawBtn").textContent = "Cash out " + eth(winnings);
+  $("refundBtn").classList.toggle("hidden", deposit === 0n);
+  $("refundBtn").textContent = "Refund " + eth(deposit);
   tick();
 }
 
@@ -310,6 +317,7 @@ $("mainBtn").onclick = () => {
 };
 $("settleBtn").onclick = () => send("Round cleaned up.", (c) => c.settle());
 $("withdrawBtn").onclick = () => send("Winnings sent to your wallet.", (c) => c.withdraw());
+$("refundBtn").onclick = () => send("Deposit refunded to your wallet.", (c) => c.refund());
 
 $("contractLink").textContent = short(CONTRACT);
 $("contractLink").href = "https://sepolia.etherscan.io/address/" + CONTRACT;

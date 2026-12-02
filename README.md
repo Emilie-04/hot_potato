@@ -70,29 +70,31 @@ gave it away last wins the pot.
 - Etherscan: https://sepolia.etherscan.io/address/0xC0F3E7a91dde4c77636aBDf370d6B3B7E9E293e9#code
 - ABI: `abi/HotPotato.json`
 
-You need MetaMask on Sepolia and a little SepoliaETH (about 0.05).
+You need MetaMask on Sepolia and a little SepoliaETH (about 0.1).
 
 ## Rules
 
-1. Anyone can join the lobby by paying 0.01 ETH. Each address can join once per round.
+1. Anyone can join the lobby by paying a 0.05 ETH buy-in. Each address can join once per round. The buy-in is credited to your in-game deposit.
 2. With 2 or more players, any player can start the round.
 3. A random player gets the potato. A hidden fuse of 1 to 5 minutes starts.
-4. The holder calls `give()` to pass the potato to a random other player.
+4. The holder calls `give()` to pass the potato to a random other player. Each pass grabs a 0.005 ETH move fee from the holder's deposit into the pot.
 5. When the fuse runs out, the potato explodes. The last player who gave it away wins the whole pot.
 6. The winner collects the pot with `withdraw()`. After `settle()` a new lobby opens.
+7. Unspent deposit is refundable with `refund()` at any time.
 
 ## Functions
 
 | Function | Type | Description |
 |---|---|---|
-| `join()` | payable | Join the lobby, send exactly 0.01 ETH |
+| `join()` | payable | Join the lobby, send exactly 0.05 ETH buy-in |
 | `start()` | write | Start the round (2+ players, joined players only) |
-| `give()` | write | Pass the potato (holder only) |
+| `give()` | write | Pass the potato (holder only), grabs a move fee into the pot |
 | `settle()` | write | Finish an exploded round and open a new lobby |
 | `withdraw()` | write | Pay out your winnings |
+| `refund()` | write | Withdraw your unspent deposit |
 | `playerCount()`, `pot()`, `holder()` | view | Game state |
 | `started()`, `isExploded()`, `round()` | view | Round state |
-| `winnings(address)` | view | Winnings waiting for an address |
+| `winnings(address)`, `deposit(address)` | view | Winnings / deposit waiting for an address |
 
 ## Interact
 

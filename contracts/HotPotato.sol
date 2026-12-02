@@ -2,7 +2,8 @@
 pragma solidity ^0.8.18;
 
 contract HotPotato {
-    uint public constant JOIN_FEE = 0.01 ether;
+    uint public constant BUY_IN = 0.05 ether;
+    uint public constant MOVE_FEE = 0.005 ether;
     uint public constant MIN_FUSE = 1 minutes;
     uint public constant MAX_FUSE = 5 minutes;
 
@@ -16,12 +17,14 @@ contract HotPotato {
     uint public pot;
     uint private explodeAt;
     uint private holderIdx;
+    mapping(address => uint) public deposit;
     mapping(address => uint) public winnings;
 
     event Joined(address indexed player, uint playerCount);
     event Started(address indexed firstHolder, uint round);
-    event Given(address indexed from, address indexed to);
+    event Given(address indexed from, address indexed to, uint fee);
     event Exploded(address indexed loser, address indexed winner, uint pot);
+    event Refunded(address indexed player, uint amount);
 
     function playerCount() public view returns (uint) {
         return players.length;
@@ -35,10 +38,10 @@ contract HotPotato {
         if (isExploded()) settle();
         require(!started, "Game already running");
         require(!joined[round][msg.sender], "Already joined");
-        require(msg.value == JOIN_FEE, "Pay the exact join fee");
+        require(msg.value == BUY_IN, "Pay the exact buy-in");
         joined[round][msg.sender] = true;
         players.push(msg.sender);
-        pot += msg.value;
+        deposit[msg.sender] += msg.value;
         emit Joined(msg.sender, players.length);
     }
 
@@ -57,11 +60,14 @@ contract HotPotato {
     function give() external {
         require(started && !isExploded(), "Nothing to give");
         require(msg.sender == holder, "You do not have the potato");
+        require(deposit[msg.sender] >= MOVE_FEE, "Not enough deposit to move");
+        deposit[msg.sender] -= MOVE_FEE;
+        pot += MOVE_FEE;
         uint n = players.length;
         holderIdx = (holderIdx + 1 + (_random(3) % (n - 1))) % n;
         lastGiver = holder;
         holder = players[holderIdx];
-        emit Given(lastGiver, holder);
+        emit Given(lastGiver, holder, MOVE_FEE);
     }
 
     function settle() public {
@@ -85,6 +91,15 @@ contract HotPotato {
         winnings[msg.sender] = 0;
         (bool ok, ) = msg.sender.call{value: amount}("");
         require(ok, "Transfer failed");
+    }
+
+    function refund() external {
+        uint amount = deposit[msg.sender];
+        require(amount > 0, "Nothing to refund");
+        deposit[msg.sender] = 0;
+        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok, "Transfer failed");
+        emit Refunded(msg.sender, amount);
     }
 
     function _random(uint salt) private view returns (uint) {
