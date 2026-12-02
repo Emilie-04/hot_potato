@@ -1,46 +1,82 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity ^0.8.18;
 
 contract HotPotato {
-    uint public constant TIMEOUT = 5 minutes;
-    uint public constant START_PRICE = 0.01 ether;
+    uint public constant JOIN_FEE = 0.01 ether;
+    uint public constant MIN_FUSE = 1 minutes;
+    uint public constant MAX_FUSE = 5 minutes;
 
+    uint public round = 1;
+    address[] public players;
+    mapping(uint => mapping(address => bool)) public joined;
+    bool public started;
     address public holder;
-    address public previousHolder;
-    uint public price = START_PRICE;
+    address public lastGiver;
+    uint public startedAt;
     uint public pot;
-    uint public lastGrab;
+    uint private explodeAt;
+    uint private holderIdx;
     mapping(address => uint) public winnings;
 
-    event Grabbed(address indexed newHolder, uint price);
+    event Joined(address indexed player, uint playerCount);
+    event Started(address indexed firstHolder, uint round);
+    event Given(address indexed from, address indexed to);
     event Exploded(address indexed loser, address indexed winner, uint pot);
 
-    function isExploded() public view returns (bool) {
-        return holder != address(0) && block.timestamp > lastGrab + TIMEOUT;
+    function playerCount() public view returns (uint) {
+        return players.length;
     }
 
-    function grab() external payable {
-        if (isExploded()) settle();
-        require(msg.value == price, "Pay the exact current price");
-        require(msg.sender != holder, "You already hold it");
+    function isExploded() public view returns (bool) {
+        return started && block.timestamp >= explodeAt;
+    }
 
+    function join() external payable {
+        if (isExploded()) settle();
+        require(!started, "Game already running");
+        require(!joined[round][msg.sender], "Already joined");
+        require(msg.value == JOIN_FEE, "Pay the exact join fee");
+        joined[round][msg.sender] = true;
+        players.push(msg.sender);
         pot += msg.value;
-        previousHolder = holder;
-        holder = msg.sender;
-        lastGrab = block.timestamp;
-        price = price + price / 10;
-        emit Grabbed(msg.sender, msg.value);
+        emit Joined(msg.sender, players.length);
+    }
+
+    function start() external {
+        require(!started, "Already started");
+        require(players.length >= 2, "Need at least 2 players");
+        require(joined[round][msg.sender], "Only players can start");
+        started = true;
+        startedAt = block.timestamp;
+        explodeAt = block.timestamp + MIN_FUSE + (_random(1) % (MAX_FUSE - MIN_FUSE));
+        holderIdx = _random(2) % players.length;
+        holder = players[holderIdx];
+        emit Started(holder, round);
+    }
+
+    function give() external {
+        require(started && !isExploded(), "Nothing to give");
+        require(msg.sender == holder, "You do not have the potato");
+        uint n = players.length;
+        holderIdx = (holderIdx + 1 + (_random(3) % (n - 1))) % n;
+        lastGiver = holder;
+        holder = players[holderIdx];
+        emit Given(lastGiver, holder);
     }
 
     function settle() public {
         require(isExploded(), "Not exploded yet");
-        address winner = previousHolder != address(0) ? previousHolder : holder;
+        address winner = lastGiver != address(0)
+            ? lastGiver
+            : (holderIdx == 0 ? players[1] : players[0]);
         winnings[winner] += pot;
         emit Exploded(holder, winner, pot);
+        delete players;
         pot = 0;
+        started = false;
         holder = address(0);
-        previousHolder = address(0);
-        price = START_PRICE;
+        lastGiver = address(0);
+        round++;
     }
 
     function withdraw() external {
@@ -49,5 +85,9 @@ contract HotPotato {
         winnings[msg.sender] = 0;
         (bool ok, ) = msg.sender.call{value: amount}("");
         require(ok, "Transfer failed");
+    }
+
+    function _random(uint salt) private view returns (uint) {
+        return uint(keccak256(abi.encodePacked(block.prevrandao, block.timestamp, msg.sender, players.length, salt)));
     }
 }

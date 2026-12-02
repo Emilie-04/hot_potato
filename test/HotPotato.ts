@@ -2,32 +2,33 @@ import { expect } from "chai";
 import { network } from "hardhat";
 
 const { ethers } = await network.create();
+const fee = ethers.parseEther("0.01");
 
 describe("HotPotato", function () {
-  it("lets a player grab the potato", async function () {
-    const [a] = await ethers.getSigners();
-    const potato = await ethers.deployContract("HotPotato");
-    await potato.grab({ value: ethers.parseEther("0.01") });
-    expect(await potato.holder()).to.equal(a.address);
+  it("counts players who join", async function () {
+    const [a, b] = await ethers.getSigners();
+    const p = await ethers.deployContract("HotPotato");
+    await p.connect(a).join({ value: fee });
+    await p.connect(b).join({ value: fee });
+    expect(await p.playerCount()).to.equal(2n);
   });
 
-  it("pays the previous holder when it explodes", async function () {
+  it("pays the last giver when the potato explodes", async function () {
     const [a, b] = await ethers.getSigners();
-    const potato = await ethers.deployContract("HotPotato");
-    await potato.connect(a).grab({ value: ethers.parseEther("0.01") });
-    await potato.connect(b).grab({ value: ethers.parseEther("0.011") });
+    const p = await ethers.deployContract("HotPotato");
+    await p.connect(a).join({ value: fee });
+    await p.connect(b).join({ value: fee });
+    await p.connect(a).start();
+
+    const first = await p.holder();
+    const giver = first === a.address ? a : b;
+    const other = first === a.address ? b : a;
+    await p.connect(giver).give();
+    expect(await p.holder()).to.equal(other.address);
 
     await ethers.provider.send("evm_increaseTime", [301]);
     await ethers.provider.send("evm_mine", []);
-
-    await potato.settle();
-    expect(await potato.winnings(a.address)).to.equal(ethers.parseEther("0.021"));
-  });
-
-  it("rejects the wrong price", async function () {
-    const potato = await ethers.deployContract("HotPotato");
-    await expect(
-      potato.grab({ value: ethers.parseEther("0.5") })
-    ).to.be.revertedWith("Pay the exact current price");
+    await p.settle();
+    expect(await p.winnings(giver.address)).to.equal(fee * 2n);
   });
 });
